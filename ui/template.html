@@ -509,9 +509,9 @@
     /* 3. Overview Stats Card */
     .overview-card {
       border: 1px solid var(--border);
-      border-radius: 20px;
+      border-radius: 18px;
       padding: 6px 0;
-      margin-bottom: 34px;
+      margin-bottom: 24px;
     }
     .ov-row {
       display: grid;
@@ -557,6 +557,10 @@
 
     /* 4. Token Activity Section */
     .activity-section {
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: transparent;
+      padding: 18px 22px 16px;
       margin-bottom: 24px;
     }
     .activity-header {
@@ -741,6 +745,7 @@
       .page { padding: 24px 16px 36px; }
       .top-actions { top: 18px; right: 16px; }
       .update-popover { top: 56px; right: 16px; }
+      .activity-section { padding: 16px 14px 14px; }
       .ov-row-3 { grid-template-columns: 1fr; }
       .ov-row-2 { grid-template-columns: 1fr; }
       .ov-cell + .ov-cell::before { display: none; }
@@ -795,7 +800,7 @@
     </section>
 
     <!-- 4. Model Usage Ranking (Bottom) -->
-    <section class="card" aria-label="模型数据" style="margin-top: 32px;">
+    <section class="card" aria-label="模型数据">
       <div class="card-header">
         <div class="card-title-group">
           <h2 class="card-title">模型数据</h2>
