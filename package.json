@@ -1,6 +1,6 @@
 {
   "name": "agy-analytics",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "type": "module",
   "description": "Personal Antigravity 2.0 local token and model usage analytics MCP App plugin with OTA auto-update.",

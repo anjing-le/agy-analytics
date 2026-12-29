@@ -101,6 +101,21 @@ function applyTheme(ctx) {
 // DOM refs
 const elName = document.getElementById('profile-name');
 const elHandle = document.getElementById('profile-handle');
+const elAvatarBtn = document.getElementById('profile-avatar-btn');
+const elAvatarImg = document.getElementById('profile-avatar-img');
+const elEditProfileBtn = document.getElementById('edit-profile-btn');
+const elProfileBackdrop = document.getElementById('profile-modal-backdrop');
+const elPmClose = document.getElementById('pm-close');
+const elPmCancel = document.getElementById('pm-cancel-btn');
+const elPmSave = document.getElementById('pm-save-btn');
+const elPmReset = document.getElementById('pm-reset-btn');
+const elPmNameInput = document.getElementById('pm-name-input');
+const elPmHandleInput = document.getElementById('pm-handle-input');
+const elPmAvatarPreview = document.getElementById('pm-avatar-preview');
+const elPmUploadBtn = document.getElementById('pm-upload-btn');
+const elPmRemoveAvatarBtn = document.getElementById('pm-remove-avatar-btn');
+const elPmAvatarInput = document.getElementById('pm-avatar-input');
+const elPmError = document.getElementById('pm-error');
 const elRefreshBtn = document.getElementById('refresh-btn');
 const elUpdatePill = document.getElementById('update-pill');
 const elUpdatePillText = document.getElementById('update-pill-text');
@@ -115,9 +130,126 @@ const elActivityCanvas = document.getElementById('activity-canvas');
 const elTooltip = document.getElementById('floating-tooltip');
 const elStatusLine = document.getElementById('status-line');
 
+let profileDraft = {
+  displayName: '',
+  handle: '',
+  avatarDataUrl: ''
+};
+
 function renderProfile(profile) {
-  elName.textContent = profile?.displayName || '安静';
-  elHandle.textContent = profile?.handle || '@doveinsky777';
+  const name = (profile?.displayName || 'AGY User').trim();
+  const handle = (profile?.handle || '').trim();
+  const avatar = profile?.avatarDataUrl || '';
+
+  elName.textContent = name;
+  if (handle) {
+    elHandle.textContent = handle;
+    elHandle.hidden = false;
+  } else {
+    elHandle.textContent = '';
+    elHandle.hidden = true;
+  }
+
+  if (avatar) {
+    elAvatarImg.src = avatar;
+    elAvatarBtn.hidden = false;
+  } else {
+    elAvatarImg.removeAttribute('src');
+    elAvatarBtn.hidden = true;
+  }
+}
+
+function renderAvatarPreview(avatarDataUrl, displayName) {
+  if (avatarDataUrl) {
+    elPmAvatarPreview.innerHTML = `<img src="${escHtml(avatarDataUrl)}" alt="头像预览" />`;
+    elPmRemoveAvatarBtn.hidden = false;
+  } else {
+    const initial = (displayName || 'A').trim().slice(0, 1).toUpperCase();
+    elPmAvatarPreview.textContent = initial || 'A';
+    elPmRemoveAvatarBtn.hidden = true;
+  }
+}
+
+function openProfileModal() {
+  const cur = state.data?.profile || { displayName: elName.textContent || '', handle: elHandle.textContent || '', avatarDataUrl: '' };
+  profileDraft = {
+    displayName: cur.displayName || '',
+    handle: cur.handle || '',
+    avatarDataUrl: cur.avatarDataUrl || ''
+  };
+  elPmNameInput.value = profileDraft.displayName;
+  elPmHandleInput.value = profileDraft.handle;
+  elPmError.style.display = 'none';
+  elPmError.textContent = '';
+  renderAvatarPreview(profileDraft.avatarDataUrl, profileDraft.displayName);
+  elProfileBackdrop.classList.add('open');
+  elProfileBackdrop.setAttribute('aria-hidden', 'false');
+  elPmNameInput.focus();
+}
+
+function closeProfileModal() {
+  elProfileBackdrop.classList.remove('open');
+  elProfileBackdrop.setAttribute('aria-hidden', 'true');
+}
+
+function compressAvatarFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('读取图片失败'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('不支持的图片格式'));
+      img.onload = () => {
+        const size = 160;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        let dataUrl = canvas.toDataURL('image/webp', 0.85);
+        if (!dataUrl.startsWith('data:image/webp')) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        }
+        resolve(dataUrl);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function saveProfileChanges({ reset = false } = {}) {
+  elPmSave.disabled = true;
+  elPmReset.disabled = true;
+  elPmError.style.display = 'none';
+  try {
+    const args = reset
+      ? { reset: true }
+      : {
+          displayName: elPmNameInput.value.trim(),
+          handle: elPmHandleInput.value.trim(),
+          avatarDataUrl: profileDraft.avatarDataUrl
+        };
+    const res = await app.callServerTool({
+      name: 'update_profile',
+      arguments: args
+    });
+    const nextProfile = res?.structuredContent?.profile;
+    if (nextProfile) {
+      if (state.data) state.data.profile = nextProfile;
+      renderProfile(nextProfile);
+    }
+    closeProfileModal();
+  } catch (err) {
+    elPmError.textContent = `保存失败：${err?.message || err}`;
+    elPmError.style.display = 'block';
+  } finally {
+    elPmSave.disabled = false;
+    elPmReset.disabled = false;
+  }
 }
 
 function renderModels(models = []) {
@@ -897,6 +1029,47 @@ document.querySelectorAll('[data-tab]').forEach(btn => {
 elRefreshBtn.addEventListener('click', () => {
   fetchAnalytics({ range: state.range, forceRefresh: true });
 });
+
+elEditProfileBtn?.addEventListener('click', openProfileModal);
+elAvatarBtn?.addEventListener('click', openProfileModal);
+elName?.addEventListener('click', openProfileModal);
+elHandle?.addEventListener('click', openProfileModal);
+elPmClose?.addEventListener('click', closeProfileModal);
+elPmCancel?.addEventListener('click', closeProfileModal);
+elProfileBackdrop?.addEventListener('click', (e) => {
+  if (e.target === elProfileBackdrop) closeProfileModal();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && elProfileBackdrop?.classList.contains('open')) {
+    closeProfileModal();
+  }
+});
+elPmNameInput?.addEventListener('input', () => {
+  if (!profileDraft.avatarDataUrl) {
+    renderAvatarPreview('', elPmNameInput.value);
+  }
+});
+elPmUploadBtn?.addEventListener('click', () => elPmAvatarInput?.click());
+elPmRemoveAvatarBtn?.addEventListener('click', () => {
+  profileDraft.avatarDataUrl = '';
+  renderAvatarPreview('', elPmNameInput.value);
+});
+elPmAvatarInput?.addEventListener('change', async () => {
+  const file = elPmAvatarInput.files?.[0];
+  elPmAvatarInput.value = '';
+  if (!file) return;
+  try {
+    elPmError.style.display = 'none';
+    const dataUrl = await compressAvatarFile(file);
+    profileDraft.avatarDataUrl = dataUrl;
+    renderAvatarPreview(dataUrl, elPmNameInput.value);
+  } catch (err) {
+    elPmError.textContent = err?.message || '图片处理失败';
+    elPmError.style.display = 'block';
+  }
+});
+elPmSave?.addEventListener('click', () => saveProfileChanges({ reset: false }));
+elPmReset?.addEventListener('click', () => saveProfileChanges({ reset: true }));
 
 elUpdatePill.addEventListener('click', (e) => {
   e.stopPropagation();

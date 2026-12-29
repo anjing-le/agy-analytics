@@ -1,7 +1,7 @@
 {
   "name": "agy-analytics",
   "displayName": "AGY Analytics",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "个人 Antigravity 本机 Token 与模型使用统计看板（独立离线解析本地会话库，支持 OTA 自动更新与失败回滚）。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

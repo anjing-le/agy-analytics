@@ -349,6 +349,45 @@
     .profile-header {
       text-align: center;
       margin-bottom: 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .profile-avatar-btn {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      padding: 0;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      overflow: hidden;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+      transition: transform 140ms ease, border-color 140ms ease;
+    }
+    .profile-avatar-btn[hidden] {
+      display: none;
+    }
+    .profile-avatar-btn:hover {
+      transform: scale(1.03);
+      border-color: var(--text-muted);
+    }
+    .profile-avatar-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .profile-name-row {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      position: relative;
     }
     .profile-name {
       margin: 0;
@@ -356,12 +395,145 @@
       font-weight: 700;
       letter-spacing: -0.02em;
       color: var(--text);
+      cursor: pointer;
+    }
+    .edit-profile-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-faint);
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.35;
+      transition: opacity 140ms ease, color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+    }
+    .profile-header:hover .edit-profile-btn,
+    .edit-profile-btn:focus-visible {
+      opacity: 1;
+    }
+    .edit-profile-btn:hover {
+      color: var(--text);
+      background: var(--bg-subtle);
+      border-color: var(--border);
     }
     .profile-handle {
       margin-top: 6px;
       font-size: 15px;
       color: var(--text-muted);
       font-weight: 400;
+      cursor: pointer;
+    }
+    .profile-handle[hidden] {
+      display: none;
+    }
+
+    /* Profile Edit Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(3px);
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .profile-modal {
+      width: 380px;
+      max-width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.24);
+    }
+    .pm-avatar-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 12px 0 18px;
+    }
+    .pm-avatar-preview {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 20px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .pm-avatar-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .pm-avatar-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .pm-avatar-btns {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pm-hint {
+      font-size: 11.5px;
+      color: var(--text-faint);
+    }
+    .pm-field {
+      margin-bottom: 14px;
+    }
+    .pm-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .pm-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text);
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 140ms ease;
+    }
+    .pm-input:focus {
+      border-color: var(--accent);
+    }
+    .pm-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 18px;
+    }
+    .pm-footer-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
     }
 
     /* 2. Model Ranking Card */
@@ -866,8 +1038,19 @@
 
     <!-- 1. Name & Account -->
     <header class="profile-header">
-      <h1 id="profile-name" class="profile-name">安静</h1>
-      <div id="profile-handle" class="profile-handle">@doveinsky777</div>
+      <button id="profile-avatar-btn" class="profile-avatar-btn" title="点击修改头像与资料" aria-label="编辑头像" hidden>
+        <img id="profile-avatar-img" alt="用户头像" />
+      </button>
+      <div class="profile-name-row">
+        <h1 id="profile-name" class="profile-name" title="点击编辑资料">AGY Analytics</h1>
+        <button id="edit-profile-btn" class="edit-profile-btn" title="编辑个人资料与头像" aria-label="编辑个人资料">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9"/>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+          </svg>
+        </button>
+      </div>
+      <div id="profile-handle" class="profile-handle" title="点击编辑资料" hidden></div>
     </header>
 
     <!-- 2. Overview Stats -->
@@ -925,6 +1108,42 @@
 
   <div id="floating-tooltip" class="floating-tooltip" role="tooltip"></div>
   <aside id="update-toast" class="update-toast" aria-live="polite" aria-label="版本更新提示"></aside>
+
+  <div id="profile-modal-backdrop" class="modal-backdrop" aria-hidden="true">
+    <div class="profile-modal" role="dialog" aria-modal="true" aria-label="编辑个人资料">
+      <div class="up-head">
+        <span class="up-title">编辑个人资料</span>
+        <button id="pm-close" class="up-close" aria-label="关闭">×</button>
+      </div>
+      <div class="pm-avatar-row">
+        <div id="pm-avatar-preview" class="pm-avatar-preview"></div>
+        <div class="pm-avatar-actions">
+          <div class="pm-avatar-btns">
+            <button type="button" id="pm-upload-btn" class="up-btn">上传头像</button>
+            <button type="button" id="pm-remove-avatar-btn" class="up-btn" hidden>移除</button>
+            <input id="pm-avatar-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+          </div>
+          <span class="pm-hint">自动裁剪压缩为本地圆形头像，仅保存在本机</span>
+        </div>
+      </div>
+      <div class="pm-field">
+        <label class="pm-label" for="pm-name-input">显示名称</label>
+        <input id="pm-name-input" class="pm-input" type="text" maxlength="40" placeholder="留空则使用本机默认用户名" />
+      </div>
+      <div class="pm-field">
+        <label class="pm-label" for="pm-handle-input">邮箱 / 副标题</label>
+        <input id="pm-handle-input" class="pm-input" type="text" maxlength="60" placeholder="留空则不显示" />
+      </div>
+      <div id="pm-error" class="up-msg is-err" style="display:none;margin-bottom:8px;"></div>
+      <div class="pm-footer">
+        <button type="button" id="pm-reset-btn" class="up-btn" title="恢复自动读取本机用户名与邮箱">恢复默认</button>
+        <div class="pm-footer-right">
+          <button type="button" id="pm-cancel-btn" class="up-btn">取消</button>
+          <button type="button" id="pm-save-btn" class="up-btn up-btn-primary">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!--__BUNDLE_SCRIPT__-->
 </body>

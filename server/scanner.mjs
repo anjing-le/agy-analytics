@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { homedir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { decodeFields, decodeTimestampMs, fieldString, firstField, nestedFields } from './protobuf.mjs';
@@ -654,11 +654,7 @@ export function scanUsageAnalytics({ dataDir, range = 'all', forceRefresh = fals
     }));
 
   // Load saved profile or defaults matching user's screenshot
-  const savedProfile = profilePath ? loadJsonSafe(profilePath, null) : null;
-  const profile = {
-    displayName: savedProfile?.displayName || '安静',
-    handle: savedProfile?.handle || '@doveinsky777'
-  };
+  const profile = resolveUserProfile(dataDir);
 
   const payload = {
     profile,
@@ -684,14 +680,112 @@ export function scanUsageAnalytics({ dataDir, range = 'all', forceRefresh = fals
   return payload;
 }
 
-export function saveUserProfile(dataDir, { displayName, handle }) {
-  memLastResult.clear();
-  if (!dataDir) return { displayName: displayName || '安静', handle: handle || '@doveinsky777' };
-  const profilePath = join(dataDir, 'profile.json');
-  const next = {
-    displayName: String(displayName || '安静').trim().slice(0, 40) || '安静',
-    handle: String(handle || '@doveinsky777').trim().slice(0, 60) || '@doveinsky777'
+const AVATAR_DATA_URL_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+const MAX_AVATAR_URL_LEN = 180_000;
+
+function sanitizeAvatarDataUrl(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > MAX_AVATAR_URL_LEN) return '';
+  return AVATAR_DATA_URL_RE.test(trimmed) ? trimmed : '';
+}
+
+function readGitUserConfig() {
+  try {
+    const gitConfigPath = join(homedir(), '.gitconfig');
+    if (!existsSync(gitConfigPath)) return { name: '', email: '' };
+    const text = readFileSync(gitConfigPath, 'utf8');
+    let inUserSection = false;
+    let name = '';
+    let email = '';
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#') || line.startsWith(';')) continue;
+      if (line.startsWith('[')) {
+        inUserSection = /^\[\s*user\s*\]$/i.test(line);
+        continue;
+      }
+      if (!inUserSection) continue;
+      const eq = line.indexOf('=');
+      if (eq < 0) continue;
+      const key = line.slice(0, eq).trim().toLowerCase();
+      let val = line.slice(eq + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      if (key === 'name' && !name) name = val.trim();
+      if (key === 'email' && !email) email = val.trim();
+    }
+    return { name, email };
+  } catch {
+    return { name: '', email: '' };
+  }
+}
+
+export function detectDefaultProfile() {
+  const gitUser = readGitUserConfig();
+  let osUsername = '';
+  try {
+    osUsername = userInfo().username || '';
+  } catch {}
+  const displayName = (gitUser.name || osUsername || 'AGY User').slice(0, 40);
+  const handle = (gitUser.email || '').slice(0, 60);
+  return { displayName, handle, avatarDataUrl: '', customized: false };
+}
+
+export function resolveUserProfile(dataDir) {
+  const defaults = detectDefaultProfile();
+  const profilePath = dataDir ? join(dataDir, 'profile.json') : '';
+  const saved = profilePath ? loadJsonSafe(profilePath, null) : null;
+  if (!saved || typeof saved !== 'object') {
+    return defaults;
+  }
+  const hasSavedName = typeof saved.displayName === 'string' && saved.displayName.trim().length > 0;
+  const hasSavedHandle = typeof saved.handle === 'string';
+  return {
+    displayName: hasSavedName ? saved.displayName.trim().slice(0, 40) : defaults.displayName,
+    handle: hasSavedHandle ? saved.handle.trim().slice(0, 60) : defaults.handle,
+    avatarDataUrl: sanitizeAvatarDataUrl(saved.avatarDataUrl),
+    customized: true
   };
-  saveJsonSafe(profilePath, next);
+}
+
+export function saveUserProfile(dataDir, { displayName, handle, avatarDataUrl, reset = false } = {}) {
+  memLastResult.clear();
+  const defaults = detectDefaultProfile();
+  const profilePath = dataDir ? join(dataDir, 'profile.json') : '';
+
+  if (reset) {
+    if (profilePath && existsSync(profilePath)) {
+      try {
+        unlinkSync(profilePath);
+      } catch {}
+    }
+    return defaults;
+  }
+
+  const prev = profilePath ? loadJsonSafe(profilePath, null) : null;
+  const nextName =
+    displayName !== undefined
+      ? String(displayName || '').trim().slice(0, 40) || defaults.displayName
+      : (prev?.displayName || defaults.displayName);
+  const nextHandle =
+    handle !== undefined
+      ? String(handle ?? '').trim().slice(0, 60)
+      : (typeof prev?.handle === 'string' ? prev.handle : defaults.handle);
+  const nextAvatar =
+    avatarDataUrl !== undefined
+      ? sanitizeAvatarDataUrl(avatarDataUrl)
+      : sanitizeAvatarDataUrl(prev?.avatarDataUrl);
+
+  const next = {
+    displayName: nextName,
+    handle: nextHandle,
+    avatarDataUrl: nextAvatar,
+    customized: true
+  };
+  if (profilePath) {
+    saveJsonSafe(profilePath, next);
+  }
   return next;
 }

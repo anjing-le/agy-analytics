@@ -147,12 +147,14 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     {
       name: 'update_profile',
       title: 'Update Display Profile',
-      description: 'Internal app-only tool to save user display name and handle.',
+      description: 'Internal app-only tool to save user display name, email/subtitle, and avatar.',
       inputSchema: {
         type: 'object',
         properties: {
           displayName: { type: 'string' },
-          handle: { type: 'string' }
+          handle: { type: 'string' },
+          avatarDataUrl: { type: 'string' },
+          reset: { type: 'boolean' }
         }
       },
       _meta: {
@@ -237,7 +239,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   if (name === 'update_profile') {
     const profile = saveUserProfile(MAINT_PATHS.dataDir, {
       displayName: args?.displayName,
-      handle: args?.handle
+      handle: args?.handle,
+      avatarDataUrl: args?.avatarDataUrl,
+      reset: Boolean(args?.reset)
     });
     return {
       content: [{ type: 'text', text: 'Profile updated.' }],
