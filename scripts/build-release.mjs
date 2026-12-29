@@ -94,10 +94,18 @@ if (process.env.AGY_RELEASE_BASE_URL) {
 let releaseNotes = process.env.AGY_RELEASE_NOTES || '';
 if (!releaseNotes) {
   try {
-    const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
+    const lines = readFileSync(join(root, 'CHANGELOG.md'), 'utf8').replace(/\r\n?/g, '\n').split('\n');
     const escaped = bundle.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const m = changelog.match(new RegExp(`^##\\s+v?${escaped}[^\\n]*\\n([\\s\\S]*?)(?=^##\\s+|$)`, 'm'));
-    if (m) releaseNotes = m[1].trim();
+    const headingRe = new RegExp(`^##\\s+v?${escaped}(?:$|\\s)`, 'i');
+    const startIdx = lines.findIndex((l) => headingRe.test(l.trim()));
+    if (startIdx >= 0) {
+      const body = [];
+      for (let i = startIdx + 1; i < lines.length; i++) {
+        if (/^##\s+/.test(lines[i].trim())) break;
+        body.push(lines[i]);
+      }
+      releaseNotes = body.join('\n').trim();
+    }
   } catch {}
 }
 
