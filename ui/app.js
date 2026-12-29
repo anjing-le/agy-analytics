@@ -27,6 +27,7 @@ let state = {
   updateStatus: null,
   checkingUpdate: false,
   popoverOpen: false,
+  toastDismissedKey: null,
   pollingTimer: null,
   activeAttemptId: null
 };
@@ -106,6 +107,7 @@ const elUpdatePillText = document.getElementById('update-pill-text');
 const elUpdatePopover = document.getElementById('update-popover');
 const elUpBody = document.getElementById('up-body');
 const elUpClose = document.getElementById('up-close');
+const elUpdateToast = document.getElementById('update-toast');
 const elModelBody = document.getElementById('model-table-body');
 const elModelSummaryBadge = document.getElementById('model-summary-badge');
 const elOverview = document.getElementById('overview-card');
@@ -509,7 +511,11 @@ function renderUpdateUI() {
     elUpdatePillText.textContent = `v${ver}`;
   }
 
-  if (!state.popoverOpen) return;
+  if (!state.popoverOpen) {
+    renderUpdateToast();
+    return;
+  }
+  elUpdateToast?.classList.remove('visible');
 
   let html = '';
   const targetVer = st?.targetVersion || chk?.latestVersion || ver;
@@ -587,11 +593,109 @@ function renderUpdateUI() {
     checkUpdates({ force: true });
   });
   document.getElementById('up-btn-install')?.addEventListener('click', () => {
-    triggerInstallUpdate();
+    triggerInstallUpdate({ fromToast: false });
   });
   document.getElementById('up-btn-refresh-after')?.addEventListener('click', () => {
     state.popoverOpen = false;
     elUpdatePopover.classList.remove('open');
+    fetchAnalytics({ range: state.range, forceRefresh: true });
+  });
+}
+
+function renderUpdateToast() {
+  if (!elUpdateToast) return;
+  const ver = state.installedVersion || state.appVersion || UI_BUILD_VERSION;
+  const st = state.updateStatus;
+  const chk = state.updateCheck;
+  const isUpdating = Boolean(st && ACTIVE_UPDATE_STATES.has(st.status));
+  const isDone = st?.status === 'completed';
+  const isErr = st?.status === 'failed' || st?.status === 'rolled-back';
+  const hasNew = Boolean(chk?.updateAvailable && chk?.latestVersion);
+
+  const toastKey = isUpdating
+    ? `updating:${st.attemptId || ''}`
+    : isDone
+      ? `done:${st.targetVersion || ver}`
+      : isErr
+        ? `err:${st.attemptId || st.at || ''}`
+        : hasNew
+          ? `avail:${chk.latestVersion}`
+          : null;
+
+  if (!toastKey || state.popoverOpen || (!isUpdating && state.toastDismissedKey === toastKey)) {
+    elUpdateToast.classList.remove('visible');
+    return;
+  }
+
+  let html = '';
+  if (isUpdating) {
+    const pct = Math.max(5, Math.min(100, Number(st.progressPct || 10)));
+    const stepNum = Math.max(1, Math.min(6, Number(st.stepIndex || 1)));
+    html = `
+      <div class="ut-head">
+        <span class="ut-title-row"><span class="ut-dot is-updating"></span><span>正在升级至 v${escHtml(st.targetVersion || '')}</span></span>
+        <span class="up-badge">${stepNum}/6</span>
+      </div>
+      <div class="up-bar-track"><div class="up-bar-fill" style="width:${pct}%"></div></div>
+      <div class="ut-sub" style="margin-bottom:0">${escHtml(st.message || '正在处理更新…')}</div>
+    `;
+  } else if (isDone) {
+    html = `
+      <div class="ut-head">
+        <span class="ut-title-row"><span class="ut-dot is-ok"></span><span>已升级至 v${escHtml(st.targetVersion || ver)}</span></span>
+        <button id="ut-btn-close" class="up-close" aria-label="关闭">×</button>
+      </div>
+      <div class="ut-sub">${escHtml(st.message || '新版本已安装完成，重新打开侧栏面板即可加载新界面。')}</div>
+      <div class="ut-actions">
+        <button id="ut-btn-later" class="up-btn">知道了</button>
+        <button id="ut-btn-refresh" class="up-btn up-btn-primary">刷新数据</button>
+      </div>
+    `;
+  } else if (isErr) {
+    html = `
+      <div class="ut-head">
+        <span class="ut-title-row"><span class="ut-dot is-err"></span><span>${st.status === 'rolled-back' ? '更新失败，已安全回滚' : '更新失败'}</span></span>
+        <button id="ut-btn-close" class="up-close" aria-label="关闭">×</button>
+      </div>
+      <div class="ut-sub" style="color:var(--err)">${escHtml(st.message || st.error || '升级过程中出现异常')}</div>
+      <div class="ut-actions">
+        <button id="ut-btn-later" class="up-btn">关闭</button>
+        <button id="ut-btn-retry" class="up-btn up-btn-primary">重试</button>
+      </div>
+    `;
+  } else if (hasNew) {
+    const notes = chk.releaseNotes || `发现 AGY Analytics v${chk.latestVersion}，支持 SHA-256 校验与失败自动回滚。`;
+    html = `
+      <div class="ut-head">
+        <span class="ut-title-row"><span class="ut-dot"></span><span>发现新版本 v${escHtml(chk.latestVersion)}</span></span>
+        <button id="ut-btn-close" class="up-close" aria-label="关闭">×</button>
+      </div>
+      <div class="ut-sub">当前版本 v${escHtml(ver)}，是否立即无感升级？</div>
+      <div class="ut-notes">${escHtml(notes)}</div>
+      <div class="ut-actions">
+        <button id="ut-btn-later" class="up-btn">暂不</button>
+        <button id="ut-btn-install" class="up-btn up-btn-primary">立即更新</button>
+      </div>
+    `;
+  }
+
+  elUpdateToast.innerHTML = html;
+  elUpdateToast.classList.add('visible');
+
+  const dismiss = () => {
+    state.toastDismissedKey = toastKey;
+    elUpdateToast.classList.remove('visible');
+  };
+  document.getElementById('ut-btn-close')?.addEventListener('click', dismiss);
+  document.getElementById('ut-btn-later')?.addEventListener('click', dismiss);
+  document.getElementById('ut-btn-install')?.addEventListener('click', () => {
+    triggerInstallUpdate({ fromToast: true });
+  });
+  document.getElementById('ut-btn-retry')?.addEventListener('click', () => {
+    triggerInstallUpdate({ fromToast: true });
+  });
+  document.getElementById('ut-btn-refresh')?.addEventListener('click', () => {
+    dismiss();
     fetchAnalytics({ range: state.range, forceRefresh: true });
   });
 }
@@ -624,9 +728,15 @@ async function checkUpdates({ force = false } = {}) {
   }
 }
 
-async function triggerInstallUpdate() {
-  state.popoverOpen = true;
-  elUpdatePopover.classList.add('open');
+async function triggerInstallUpdate({ fromToast = false } = {}) {
+  if (!fromToast) {
+    state.popoverOpen = true;
+    elUpdatePopover.classList.add('open');
+  } else {
+    state.popoverOpen = false;
+    elUpdatePopover.classList.remove('open');
+    state.toastDismissedKey = null;
+  }
   state.updateStatus = {
     status: 'preparing',
     stepIndex: 1,
@@ -803,6 +913,7 @@ elUpdatePill.addEventListener('click', (e) => {
 elUpClose.addEventListener('click', () => {
   state.popoverOpen = false;
   elUpdatePopover.classList.remove('open');
+  renderUpdateToast();
 });
 
 document.addEventListener('click', (e) => {
@@ -810,6 +921,7 @@ document.addEventListener('click', (e) => {
   if (!elUpdatePopover.contains(e.target) && !elUpdatePill.contains(e.target)) {
     state.popoverOpen = false;
     elUpdatePopover.classList.remove('open');
+    renderUpdateToast();
   }
 });
 
