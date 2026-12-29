@@ -378,11 +378,29 @@
       gap: 12px;
       padding: 18px 22px 10px;
     }
+    .card-title-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
     .card-title {
       margin: 0;
       font-size: 16px;
       font-weight: 600;
       color: var(--text);
+    }
+    .model-summary-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-soft);
+      font-variant-numeric: tabular-nums;
     }
     .range-tabs {
       display: inline-flex;
@@ -779,7 +797,10 @@
     <!-- 4. Model Usage Ranking (Bottom) -->
     <section class="card" aria-label="模型数据" style="margin-top: 32px;">
       <div class="card-header">
-        <h2 class="card-title">模型数据</h2>
+        <div class="card-title-group">
+          <h2 class="card-title">模型数据</h2>
+          <span id="model-summary-badge" class="model-summary-badge" hidden></span>
+        </div>
         <div class="range-tabs" role="tablist">
           <button class="range-btn" data-range="all" data-active="true">全部</button>
           <button class="range-btn" data-range="30d" data-active="false">近30天</button>

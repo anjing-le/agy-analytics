@@ -107,6 +107,7 @@ const elUpdatePopover = document.getElementById('update-popover');
 const elUpBody = document.getElementById('up-body');
 const elUpClose = document.getElementById('up-close');
 const elModelBody = document.getElementById('model-table-body');
+const elModelSummaryBadge = document.getElementById('model-summary-badge');
 const elOverview = document.getElementById('overview-card');
 const elActivityCanvas = document.getElementById('activity-canvas');
 const elTooltip = document.getElementById('floating-tooltip');
@@ -118,6 +119,18 @@ function renderProfile(profile) {
 }
 
 function renderModels(models = []) {
+  if (elModelSummaryBadge) {
+    const totalReq = models.reduce((s, m) => s + (Number(m.requests) || 0), 0);
+    const totalTok = models.reduce((s, m) => s + (Number(m.totalTokens) || 0), 0);
+    if (totalReq > 0) {
+      const avgTok = totalTok / totalReq;
+      elModelSummaryBadge.textContent = `总计 ${fmtCompactCount(totalReq)} 次 · 均次 ${fmtCompactTokens(avgTok)} Token`;
+      elModelSummaryBadge.hidden = false;
+    } else {
+      elModelSummaryBadge.hidden = true;
+    }
+  }
+
   if (!models.length) {
     elModelBody.innerHTML = `<tr><td colspan="8" class="empty-cell">当前时间范围暂无模型调用记录</td></tr>`;
     return;
