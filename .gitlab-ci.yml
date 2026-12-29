@@ -1,0 +1,46 @@
+# GitLab CI/CD 发版流水线（若迁移至公司 GitLab 仓库时可直接启用）
+stages:
+  - build
+  - release
+
+build_release:
+  stage: build
+  image: node:22-alpine
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/'
+  script:
+    - npm ci
+    - |
+      VER="${CI_COMMIT_TAG#v}"
+      export AGY_RELEASE_BASE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/agy-analytics/${VER}"
+      npm run build:release
+      npm run test:ota
+    - |
+      VER="${CI_COMMIT_TAG#v}"
+      for f in "agy-analytics-v${VER}.bundle.gz" "agy-analytics-v${VER}.bundle.gz.sha256" "agy-analytics-v${VER}.zip" "manifest.json"; do
+        curl --fail-with-body --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --upload-file "dist/release/${f}" \
+          "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/agy-analytics/${VER}/${f}"
+      done
+  artifacts:
+    paths:
+      - dist/release/
+    expire_in: 7 days
+
+publish_gitlab_release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs:
+    - build_release
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/'
+  script:
+    - echo "Publishing GitLab Release ${CI_COMMIT_TAG}"
+  release:
+    tag_name: '$CI_COMMIT_TAG'
+    name: 'AGY Analytics $CI_COMMIT_TAG'
+    description: 'Automated release built from tag $CI_COMMIT_TAG'
+    assets:
+      links:
+        - name: 'manifest.json'
+          url: '${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/agy-analytics/${CI_COMMIT_TAG#v}/manifest.json'

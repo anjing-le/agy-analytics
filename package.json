@@ -1,0 +1,25 @@
+{
+  "name": "agy-analytics",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Personal Antigravity 2.0 local token and model usage analytics MCP App plugin with OTA auto-update.",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build:ui": "node scripts/build-ui.mjs",
+    "build:server": "node scripts/build-server.mjs",
+    "build": "npm run build:ui && npm run build:server",
+    "build:release": "npm run build && node scripts/build-release.mjs",
+    "install:local": "npm run build && node scripts/install.mjs",
+    "test:ota": "node scripts/test-ota.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.0.1",
+    "@modelcontextprotocol/sdk": "^1.12.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

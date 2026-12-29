@@ -1,0 +1,73 @@
+name: Release AGY Analytics
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          PKG_VER="$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).version")"
+          PLG_VER="$(node -p "JSON.parse(require('fs').readFileSync('plugin.json','utf8')).version")"
+          if [ "$TAG_VER" != "$PKG_VER" ] || [ "$TAG_VER" != "$PLG_VER" ]; then
+            echo "Version mismatch: tag=$TAG_VER package.json=$PKG_VER plugin.json=$PLG_VER" >&2
+            exit 1
+          fi
+
+      - name: Build UI, Server & Release artifacts
+        run: npm run build:release
+
+      - name: Run OTA self-test
+        run: npm run test:ota
+
+      - name: Extract release notes
+        id: notes
+        run: |
+          node -e '
+            const fs = require("fs");
+            const m = JSON.parse(fs.readFileSync("dist/release/manifest.json", "utf8"));
+            const body = [
+              m.releaseNotes || "AGY Analytics v" + m.version,
+              "",
+              "### 校验信息",
+              "- Bundle: `" + m.bundleName + "`",
+              "- SHA-256: `" + m.sha256 + "`",
+              "- 最低 Node 版本: `" + m.minNodeVersion + "`"
+            ].join("\n");
+            fs.writeFileSync("dist/release/NOTES.md", body, "utf8");
+          '
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/release/agy-analytics-*.bundle.gz \
+            dist/release/agy-analytics-*.bundle.gz.sha256 \
+            dist/release/agy-analytics-*.zip \
+            dist/release/manifest.json \
+            --title "AGY Analytics ${GITHUB_REF_NAME}" \
+            --notes-file dist/release/NOTES.md

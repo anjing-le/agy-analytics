@@ -1,0 +1,12 @@
+{
+  "name": "agy-analytics",
+  "displayName": "AGY Analytics",
+  "version": "1.0.0",
+  "description": "个人 Antigravity 本机 Token 与模型使用统计看板（独立离线解析本地会话库，支持 OTA 自动更新与失败回滚）。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开 AGY Analytics 用量总览面板",
+    "查看我的模型使用排名与 Token 活动热力图",
+    "刷新统计本机最新 Token 消耗与连续使用天数"
+  ]
+}

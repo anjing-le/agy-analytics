@@ -1,0 +1,11 @@
+{
+  "name": "AGY Analytics",
+  "pluginId": "agy-analytics",
+  "mcpServerName": "agy-analytics_dashboard",
+  "provider": "github",
+  "githubUrl": "https://github.com/anjing-le/agy-analytics",
+  "gitlabUrl": "",
+  "gitlabProjectId": "",
+  "channel": "stable",
+  "minNodeVersion": "22.13.0"
+}

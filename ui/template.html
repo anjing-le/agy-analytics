@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AGY Analytics</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: var(--color-background-primary, #ffffff);
+      --bg-subtle: var(--color-background-secondary, #f7f7f8);
+      --text: var(--color-text-primary, #111111);
+      --text-muted: var(--color-text-secondary, #6b7280);
+      --text-faint: var(--color-text-tertiary, #9ca3af);
+      --border: var(--color-border-primary, rgba(0, 0, 0, 0.1));
+      --border-soft: var(--color-border-secondary, rgba(0, 0, 0, 0.06));
+      --accent: var(--color-ring-primary, #007aff);
+      --ok: #16a34a;
+      --warn: #d97706;
+      --err: #dc2626;
+      --dot-0: rgba(128, 128, 128, 0.13);
+      --dot-1: rgba(128, 128, 128, 0.30);
+      --dot-2: rgba(128, 128, 128, 0.52);
+      --dot-3: rgba(128, 128, 128, 0.76);
+      --dot-4: var(--text);
+      --tip-bg: #0f0f10;
+      --tip-fg: #ffffff;
+    }
+
+    html[data-theme="dark"] {
+      --bg: var(--color-background-primary, #141416);
+      --bg-subtle: var(--color-background-secondary, #1c1c1f);
+      --text: var(--color-text-primary, #f3f4f6);
+      --text-muted: var(--color-text-secondary, #9ca3af);
+      --text-faint: var(--color-text-tertiary, #6b7280);
+      --border: var(--color-border-primary, rgba(255, 255, 255, 0.12));
+      --border-soft: var(--color-border-secondary, rgba(255, 255, 255, 0.07));
+      --accent: var(--color-ring-primary, #3b82f6);
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --dot-0: rgba(255, 255, 255, 0.08);
+      --dot-1: rgba(255, 255, 255, 0.24);
+      --dot-2: rgba(255, 255, 255, 0.46);
+      --dot-3: rgba(255, 255, 255, 0.70);
+      --dot-4: rgba(255, 255, 255, 0.94);
+      --tip-bg: #000000;
+      --tip-fg: #ffffff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Segoe UI", Roboto, sans-serif);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 36px 28px 48px;
+      position: relative;
+    }
+
+    /* Top-right controls: Update Pill + Refresh button */
+    .top-actions {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .update-pill {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 140ms ease;
+      white-space: nowrap;
+    }
+    .update-pill:hover {
+      color: var(--text);
+      background: var(--bg-subtle);
+    }
+    .update-pill .pill-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-faint);
+      flex-shrink: 0;
+    }
+    .update-pill[data-state="available"] {
+      border-color: rgba(0, 122, 255, 0.42);
+      background: rgba(0, 122, 255, 0.08);
+      color: var(--text);
+    }
+    .update-pill[data-state="available"] .pill-dot {
+      background: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.18);
+    }
+    .update-pill[data-state="updating"] {
+      border-color: rgba(217, 119, 6, 0.45);
+      background: rgba(217, 119, 6, 0.08);
+      color: var(--text);
+    }
+    .update-pill[data-state="updating"] .pill-dot {
+      background: var(--warn);
+      animation: pulse 1.1s ease-in-out infinite;
+    }
+    .update-pill[data-state="completed"] {
+      border-color: rgba(22, 163, 74, 0.45);
+      background: rgba(22, 163, 74, 0.09);
+      color: var(--ok);
+    }
+    .update-pill[data-state="completed"] .pill-dot {
+      background: var(--ok);
+    }
+    .update-pill[data-state="error"] {
+      border-color: rgba(220, 38, 38, 0.45);
+      color: var(--err);
+    }
+    .update-pill[data-state="error"] .pill-dot {
+      background: var(--err);
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    .refresh-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+    }
+    .refresh-btn:hover {
+      color: var(--text);
+      background: var(--bg-subtle);
+    }
+    .refresh-btn.is-spinning svg {
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Update Popover Card */
+    .update-popover {
+      position: absolute;
+      top: 64px;
+      right: 28px;
+      width: 340px;
+      max-width: calc(100vw - 32px);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.16);
+      z-index: 40;
+      display: none;
+    }
+    .update-popover.open {
+      display: block;
+    }
+    .up-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .up-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .up-close {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 6px;
+    }
+    .up-close:hover {
+      color: var(--text);
+      background: var(--bg-subtle);
+    }
+    .up-version-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .up-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .up-badge.is-new {
+      background: rgba(0, 122, 255, 0.1);
+      border-color: rgba(0, 122, 255, 0.35);
+      color: var(--accent);
+    }
+    .up-notes {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      max-height: 130px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.5;
+    }
+    .up-meta {
+      font-size: 11.5px;
+      color: var(--text-faint);
+      margin-bottom: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      word-break: break-all;
+    }
+    .up-progress-wrap {
+      margin-bottom: 12px;
+    }
+    .up-bar-track {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .up-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 220ms ease;
+    }
+    .up-bar-fill.is-ok { background: var(--ok); }
+    .up-bar-fill.is-err { background: var(--err); }
+    .up-steps {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 5px;
+      font-size: 12px;
+    }
+    .up-step {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--text-faint);
+    }
+    .up-step.is-done { color: var(--ok); }
+    .up-step.is-active { color: var(--text); font-weight: 600; }
+    .up-step.is-err { color: var(--err); }
+    .up-step-icon {
+      width: 14px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .up-msg {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+    .up-msg.is-ok { color: var(--ok); font-weight: 500; }
+    .up-msg.is-err { color: var(--err); }
+    .up-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .up-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+    .up-btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+    }
+    .up-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .up-btn-primary {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+    }
+    .up-btn-primary:hover:not(:disabled) {
+      opacity: 0.88;
+      background: var(--text);
+    }
+
+    /* 1. Profile Header */
+    .profile-header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .profile-name {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .profile-handle {
+      margin-top: 6px;
+      font-size: 15px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    /* 2. Model Ranking Card */
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: transparent;
+      margin-bottom: 24px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 22px 10px;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .range-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .range-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+    .range-btn:hover {
+      color: var(--text);
+    }
+    .range-btn[data-active="true"] {
+      color: var(--text);
+      font-weight: 600;
+      background: var(--bg-subtle);
+      border-color: var(--border);
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      padding: 0 8px 10px;
+    }
+    table.model-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .model-table th {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      padding: 10px 10px;
+      text-align: right;
+      border-bottom: 1px solid var(--border-soft);
+      white-space: nowrap;
+    }
+    .model-table th:first-child {
+      text-align: left;
+      padding-left: 14px;
+    }
+    .model-table th:last-child,
+    .model-table td:last-child {
+      padding-right: 14px;
+    }
+    .model-table td {
+      font-size: 13.5px;
+      padding: 13px 10px;
+      border-bottom: 1px solid var(--border-soft);
+      white-space: nowrap;
+    }
+    .model-table td:first-child {
+      padding-left: 14px;
+    }
+    .model-table tr:last-child td {
+      border-bottom: none;
+    }
+    .model-table td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .model-table td.strong {
+      font-weight: 600;
+    }
+    .model-table td.muted {
+      color: var(--text-muted);
+    }
+    .model-table td.cache-high {
+      font-weight: 600;
+    }
+    .col-model {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .rank-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--text);
+    }
+    .rank-dot[data-rank="0"] { opacity: 0.9; }
+    .rank-dot[data-rank="1"] { opacity: 0.65; }
+    .rank-dot[data-rank="2"] { opacity: 0.45; }
+    .rank-dot[data-rank="3"] { opacity: 0.30; }
+    .rank-dot[data-rank="4"] { opacity: 0.18; }
+    .model-name {
+      font-weight: 500;
+      color: var(--text);
+    }
+    .empty-cell {
+      text-align: center !important;
+      color: var(--text-muted);
+      padding: 28px 16px !important;
+    }
+
+    /* 3. Overview Stats Card */
+    .overview-card {
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 6px 0;
+      margin-bottom: 34px;
+    }
+    .ov-row {
+      display: grid;
+      align-items: center;
+    }
+    .ov-row-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .ov-row-2 {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .ov-cell {
+      text-align: center;
+      padding: 22px 14px;
+      position: relative;
+    }
+    .ov-cell + .ov-cell::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 22%;
+      bottom: 22%;
+      width: 1px;
+      background: var(--border);
+    }
+    .ov-value {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+    .ov-label {
+      margin-top: 6px;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    .ov-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 0 22px;
+    }
+
+    /* 4. Token Activity Section */
+    .activity-section {
+      margin-bottom: 24px;
+    }
+    .activity-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      gap: 12px;
+    }
+    .activity-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .activity-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 18px;
+    }
+    .activity-tab {
+      appearance: none;
+      border: none;
+      background: transparent;
+      padding: 2px 0;
+      font-size: 14px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: color 140ms ease;
+    }
+    .activity-tab:hover {
+      color: var(--text);
+    }
+    .activity-tab[data-active="true"] {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .heatmap-scroll {
+      width: 100%;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .heatmap-inner {
+      min-width: 680px;
+    }
+    .heatmap-grid {
+      display: grid;
+      gap: 4px;
+    }
+    .hm-col {
+      display: grid;
+      grid-template-rows: repeat(7, 1fr);
+      gap: 4px;
+    }
+    .hm-dot {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      background: var(--dot-0);
+      transition: transform 110ms ease, opacity 110ms ease;
+    }
+    .hm-dot.is-blank {
+      background: transparent;
+      pointer-events: none;
+    }
+    .hm-dot[data-date] {
+      cursor: pointer;
+    }
+    .hm-dot[data-date]:hover {
+      transform: scale(1.22);
+    }
+    .hm-dot.lvl-0 { background: var(--dot-0); }
+    .hm-dot.lvl-1 { background: var(--dot-1); }
+    .hm-dot.lvl-2 { background: var(--dot-2); }
+    .hm-dot.lvl-3 { background: var(--dot-3); }
+    .hm-dot.lvl-4 { background: var(--dot-4); }
+
+    .heatmap-months {
+      display: grid;
+      gap: 4px;
+      margin-top: 10px;
+    }
+    .hm-month {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: visible;
+    }
+
+    /* Weekly & Cumulative SVG */
+    .activity-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      overflow: visible;
+    }
+    .chart-grid {
+      stroke: var(--border-soft);
+      stroke-width: 1;
+    }
+    .chart-axis {
+      fill: var(--text-muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .chart-bar {
+      fill: var(--text);
+      opacity: 0.78;
+      cursor: pointer;
+      transition: opacity 120ms ease;
+    }
+    .chart-bar:hover {
+      opacity: 1;
+    }
+    .chart-area {
+      fill: var(--text);
+      opacity: 0.08;
+    }
+    .chart-line {
+      fill: none;
+      stroke: var(--text);
+      stroke-width: 2;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    .chart-dot {
+      fill: var(--text);
+      opacity: 0;
+      cursor: pointer;
+      transition: opacity 120ms ease;
+    }
+    .chart-dot:hover {
+      opacity: 1;
+    }
+    .empty-box {
+      padding: 40px 0;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* Floating dark hover pill */
+    .floating-tooltip {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      background: var(--tip-bg);
+      color: var(--tip-fg);
+      border-radius: 14px;
+      padding: 10px 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 110ms ease, transform 110ms ease;
+      white-space: nowrap;
+    }
+    .floating-tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .tip-date {
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.45;
+    }
+    .tip-val {
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .footer-meta {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-faint);
+      margin-top: 24px;
+    }
+
+    @media (max-width: 640px) {
+      .page { padding: 24px 16px 36px; }
+      .top-actions { top: 18px; right: 16px; }
+      .update-popover { top: 56px; right: 16px; }
+      .ov-row-3 { grid-template-columns: 1fr; }
+      .ov-row-2 { grid-template-columns: 1fr; }
+      .ov-cell + .ov-cell::before { display: none; }
+      .ov-cell + .ov-cell { border-top: 1px solid var(--border-soft); }
+      .ov-divider { margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="top-actions">
+      <button id="update-pill" class="update-pill" data-state="idle" title="查看版本与检查更新" aria-label="检查更新">
+        <span class="pill-dot"></span>
+        <span id="update-pill-text">v1.0.0</span>
+      </button>
+      <button id="refresh-btn" class="refresh-btn" title="重新扫描本地会话" aria-label="刷新数据">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+          <polyline points="21 3 21 9 15 9"/>
+        </svg>
+      </button>
+    </div>
+
+    <aside id="update-popover" class="update-popover" aria-label="插件版本与更新">
+      <div class="up-head">
+        <span class="up-title">插件版本与 OTA 更新</span>
+        <button id="up-close" class="up-close" aria-label="关闭">×</button>
+      </div>
+      <div id="up-body"></div>
+    </aside>
+
+    <!-- 1. Name & Account -->
+    <header class="profile-header">
+      <h1 id="profile-name" class="profile-name">安静</h1>
+      <div id="profile-handle" class="profile-handle">@doveinsky777</div>
+    </header>
+
+    <!-- 2. Overview Stats -->
+    <section id="overview-card" class="overview-card" aria-label="用量总览"></section>
+
+    <!-- 3. Token Activity Heatmap -->
+    <section class="activity-section" aria-label="Token 活动">
+      <div class="activity-header">
+        <h2 class="activity-title">Token 活动</h2>
+        <div class="activity-tabs" role="tablist">
+          <button class="activity-tab" data-tab="daily" data-active="true">每天</button>
+          <button class="activity-tab" data-tab="weekly" data-active="false">每周</button>
+          <button class="activity-tab" data-tab="cumulative" data-active="false">累计总量</button>
+        </div>
+      </div>
+      <div id="activity-canvas"></div>
+    </section>
+
+    <!-- 4. Model Usage Ranking (Bottom) -->
+    <section class="card" aria-label="模型数据" style="margin-top: 32px;">
+      <div class="card-header">
+        <h2 class="card-title">模型数据</h2>
+        <div class="range-tabs" role="tablist">
+          <button class="range-btn" data-range="all" data-active="true">全部</button>
+          <button class="range-btn" data-range="30d" data-active="false">近30天</button>
+          <button class="range-btn" data-range="7d" data-active="false">近7天</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="model-table">
+          <thead>
+            <tr>
+              <th>模型</th>
+              <th>请求次数</th>
+              <th>Token</th>
+              <th>缓存命中</th>
+              <th>费用</th>
+              <th>平均首字</th>
+              <th>平均速度</th>
+              <th>峰值速度</th>
+            </tr>
+          </thead>
+          <tbody id="model-table-body">
+            <tr><td colspan="8" class="empty-cell">加载中…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div id="status-line" class="footer-meta">正在读取本机数据…</div>
+  </main>
+
+  <div id="floating-tooltip" class="floating-tooltip" role="tooltip"></div>
+
+  <!--__BUNDLE_SCRIPT__-->
+</body>
+</html>
